@@ -89,14 +89,23 @@ function writePosition(id: string, t: number) {
   }
 }
 
+// Set once the server says this browser can't write, so a listener who isn't
+// signed in doesn't send a rejected save every few seconds.
+let serverSaveRefused = false;
+
 function saveToServer(id: string, t: number) {
+  if (serverSaveRefused) return;
   // keepalive lets the request finish when the page is being closed.
   fetch(`/api/episodes/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ listen_position_seconds: t }),
     keepalive: true,
-  }).catch(() => {});
+  })
+    .then((res) => {
+      if (res.status === 401 || res.status === 403) serverSaveRefused = true;
+    })
+    .catch(() => {});
 }
 
 /** Saved position, preferring whichever copy is newer: this phone's, or the

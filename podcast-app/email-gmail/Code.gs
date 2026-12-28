@@ -42,10 +42,20 @@ function post_(cfg, payload) {
   });
 }
 
-/** "Brian <brian@example.com>" → "brian@example.com" */
-function address_(from) {
-  const m = from.match(/<([^>]+)>/);
-  return (m ? m[1] : from).trim();
+/**
+ * True if this message was sent or auto-forwarded to the cast address. A Gmail
+ * filter's forward keeps the original To, so the delivery headers count too.
+ */
+function addressedTo_(message, castAddress) {
+  const headers = message
+    .getRawContent()
+    .split(/\r?\n\r?\n/)[0]
+    .replace(/\r?\n[ \t]+/g, ' '); // unfold wrapped headers
+  return headers.split(/\r?\n/).some(
+    (line) =>
+      /^(to|cc|delivered-to|x-forwarded-to|x-original-to):/i.test(line) &&
+      line.toLowerCase().indexOf(castAddress) !== -1,
+  );
 }
 
 function finish_(thread, message, labelName) {
@@ -54,8 +64,10 @@ function finish_(thread, message, labelName) {
 }
 
 function notifyFailure_(message, detail) {
+  // To the script's owner, never the sender: an auto-forwarded newsletter's
+  // sender can be a whole mailing list.
   GmailApp.sendEmail(
-    address_(message.getFrom()),
+    Session.getEffectiveUser().getEmail(),
     'ArticleCast could not add: ' + message.getSubject(),
     'ArticleCast could not turn this forwarded email into an episode.\n\n' + detail,
   );
@@ -64,13 +76,16 @@ function notifyFailure_(message, detail) {
 /** Main job — run on a timer by install(). */
 function processInbox() {
   const cfg = config_();
-  const threads = GmailApp.search('to:' + cfg.castAddress + ' is:unread', 0, 20);
+  const threads = GmailApp.search(
+    '{to:' + cfg.castAddress + ' deliveredto:' + cfg.castAddress + '} is:unread',
+    0,
+    20,
+  );
 
   for (const thread of threads) {
     for (const message of thread.getMessages()) {
       if (!message.isUnread()) continue;
-      const recipients = (message.getTo() + ',' + message.getCc()).toLowerCase();
-      if (recipients.indexOf(cfg.castAddress) === -1) continue; // e.g. a reply in the same thread
+      if (!addressedTo_(message, cfg.castAddress)) continue; // e.g. a reply in the same thread
 
       let code;
       let body = '';

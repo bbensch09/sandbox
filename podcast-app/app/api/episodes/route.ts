@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { inngest } from '@/inngest/client';
+import { isAllowedUser, requireAllowedUser } from '@/lib/auth';
+import { publicEpisode } from '@/lib/public-episode';
 
 export async function GET() {
   const supabase = createServerSupabase();
@@ -10,10 +12,14 @@ export async function GET() {
     .order('created_at', { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  if (await isAllowedUser()) return NextResponse.json(data);
+  return NextResponse.json(data.filter((e) => e.status === 'ready').map(publicEpisode));
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAllowedUser();
+  if (denied) return denied;
+
   const body = await request.json();
   const { title, sourceUrl, content, isInterview } = body;
 

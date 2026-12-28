@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { inngest } from '@/inngest/client';
+import { requireAllowedUser } from '@/lib/auth';
 
 export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await requireAllowedUser();
+  if (denied) return denied;
+
   const { id } = await params;
   const supabase = createServerSupabase();
 

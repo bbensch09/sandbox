@@ -4,11 +4,12 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import EpisodeCard from '@/components/EpisodeCard';
 import SettingsCheck from '@/components/SettingsCheck';
 import { Episode } from '@/components/PlayerContext';
-import { createClientSupabase } from '@/lib/supabase-client';
+import { useCanEdit } from '@/lib/use-can-edit';
+import Link from 'next/link';
 import { Headphones, RefreshCw, AlertCircle } from 'lucide-react';
 
-const POLL_INTERVAL_MS = 30_000; // 30s × 10 = 5 min max
-const MAX_POLLS = 10;
+const POLL_INTERVAL_MS = 10_000; // 10s × 30 = 5 min max
+const MAX_POLLS = 30;
 const IN_PROGRESS = new Set(['pending', 'extracting', 'processing']);
 
 export default function Home() {
@@ -17,6 +18,7 @@ export default function Home() {
   const [showStuckBanner, setShowStuckBanner] = useState(false);
   const [loadError, setLoadError] = useState('');
   const pollCountRef = useRef(0);
+  const canEdit = useCanEdit();
 
   // A failed load must not fall through to the "No episodes yet" empty state —
   // that silently disguises an outage (paused database, missing env vars) as an
@@ -41,30 +43,9 @@ export default function Home() {
     loadEpisodes();
   }, [loadEpisodes]);
 
-  // Supabase Realtime — live status updates while episode processes
-  useEffect(() => {
-    const supabase = createClientSupabase();
-    const channel = supabase
-      .channel('episodes-realtime')
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'episodes' },
-        (payload) => {
-          setEpisodes((prev) =>
-            prev.map((ep) =>
-              ep.id === payload.new.id ? { ...ep, ...(payload.new as Episode) } : ep,
-            ),
-          );
-        },
-      )
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, []);
-
-  // Polling fallback — fires every 30s when any episode is in-progress.
-  // Realtime handles the fast path; this catches cases where it fails to fire.
-  // After 10 attempts (~5 min) with no progress, show a manual refresh nudge.
+  // Poll while anything is in progress. The database is closed to the public
+  // key, so there is no realtime feed to subscribe to. After ~5 minutes with no
+  // finish, show a manual refresh nudge.
   useEffect(() => {
     const inProgress = episodes.some((ep) => IN_PROGRESS.has(ep.status));
 
@@ -108,6 +89,16 @@ export default function Home() {
           {episodes.length} episode{episodes.length !== 1 ? 's' : ''}
         </span>
       </div>
+
+      {canEdit === false && (
+        <p className="text-sm mb-4" style={{ color: '#64748b' }}>
+          Tap an episode to listen.{' '}
+          <Link href="/login" className="underline" style={{ color: '#a78bfa' }}>
+            Sign in
+          </Link>{' '}
+          to add or delete.
+        </p>
+      )}
 
       {showStuckBanner && (
         <div
@@ -174,12 +165,12 @@ export default function Home() {
         <div className="text-center py-20" style={{ color: '#64748b' }}>
           <Headphones size={40} className="mx-auto mb-3 opacity-40" />
           <p className="font-medium" style={{ color: '#94a3b8' }}>No episodes yet</p>
-          <p className="text-sm mt-1">Add an article URL to get started</p>
+          <p className="text-sm mt-1">{canEdit ? 'Add an article URL to get started' : 'Nothing to listen to yet'}</p>
         </div>
       ) : (
         <div className="space-y-3">
           {episodes.map((ep) => (
-            <EpisodeCard key={ep.id} episode={ep} onDelete={handleDelete} />
+            <EpisodeCard key={ep.id} episode={ep} onDelete={handleDelete} canEdit={canEdit === true} />
           ))}
         </div>
       )}

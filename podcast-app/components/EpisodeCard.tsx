@@ -79,9 +79,10 @@ function StatusBadge({ status }: { status: string }) {
 interface Props {
   episode: Episode;
   onDelete: (id: string) => void;
+  canEdit: boolean;
 }
 
-export default function EpisodeCard({ episode, onDelete }: Props) {
+export default function EpisodeCard({ episode, onDelete, canEdit }: Props) {
   const {
     play, togglePlay, episode: current, isPlaying, queue, playNext, addToQueue, removeFromQueue,
     resumePosition, currentTime, duration: activeDuration,
@@ -117,7 +118,7 @@ export default function EpisodeCard({ episode, onDelete }: Props) {
     return () => clearTimeout(id);
   }, [inProgress, episode.created_at]);
 
-  const canRetry = episode.status === 'failed' || (inProgress && oldEnoughToRetry);
+  const canRetry = canEdit && (episode.status === 'failed' || (inProgress && oldEnoughToRetry));
 
   // Where this episode was left off. duration_seconds is only an estimate from
   // word count, so prefer the real duration once the file is loaded.
@@ -179,7 +180,12 @@ export default function EpisodeCard({ episode, onDelete }: Props) {
   const handleDelete = async () => {
     if (!confirm('Delete this episode?')) return;
     setDeleting(true);
-    await fetch(`/api/episodes/${episode.id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/episodes/${episode.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setDeleting(false);
+      alert('Could not delete. Try signing in again.');
+      return;
+    }
     onDelete(episode.id);
   };
 
@@ -443,14 +449,14 @@ export default function EpisodeCard({ episode, onDelete }: Props) {
       </div>
 
       {/* Delete */}
-      <button
+      {canEdit && <button
         className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-all p-1"
         onClick={(e) => { e.stopPropagation(); handleDelete(); }}
         disabled={deleting}
         aria-label="Delete episode"
       >
         <Trash2 size={16} />
-      </button>
+      </button>}
 
       {/* Long-press action sheet. Portaled out of the card so it can cover the
           screen, but React still bubbles its events to the card — stop them. */}
@@ -480,7 +486,7 @@ export default function EpisodeCard({ episode, onDelete }: Props) {
                   )}
                 </>
               )}
-              <ActionRow icon={<Trash2 size={18} />} label="Delete" danger onClick={() => runAction(handleDelete)} />
+              {canEdit && <ActionRow icon={<Trash2 size={18} />} label="Delete" danger onClick={() => runAction(handleDelete)} />}
             </div>
             <button
               onClick={() => setShowActions(false)}
