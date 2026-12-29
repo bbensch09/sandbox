@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { isAllowedUser } from '@/lib/auth';
 
 async function getAuthedUser() {
   const cookieStore = await cookies();
@@ -37,7 +38,8 @@ export async function GET() {
     elevenlabs_voice_name: data.elevenlabs_voice_name ?? '',
     openai_voice: data.openai_voice ?? 'onyx',
     inworld_voice: data.inworld_voice ?? 'Dennis',
-    allowed_emails: data.allowed_emails ?? [],
+    // The owner's addresses are not for anyone who merely has the link.
+    allowed_emails: (await isAllowedUser()) ? (data.allowed_emails ?? []) : [],
     email_auto_convert_provider: data.email_auto_convert_provider ?? 'inworld',
     email_auto_convert_max_chars: data.email_auto_convert_max_chars ?? 40000,
     updated_at: data.updated_at,

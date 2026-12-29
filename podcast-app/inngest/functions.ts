@@ -13,6 +13,7 @@ import {
   textLength,
   type JudgeResult,
 } from '@/lib/cleanup';
+import { cleanOpenSnow } from '@/lib/opensnow';
 
 type FailureEvent = { data?: { event?: { data?: { episodeId?: string } } } };
 
@@ -101,11 +102,18 @@ export const extractEpisode = inngest.createFunction(
     // earlier pass (or a manual edit) already trimmed.
     const source = (episode.original_content as string | null) || raw.content;
 
+    // A recognised OpenSnow forecast is trimmed exactly: no rules, no judge,
+    // no review hold.
+    const forecast = cleanOpenSnow(source);
+
     const ruled = await step.run('clean-rules', async () =>
-      ruleClean(source, { isInterview: !!episode.is_interview }),
+      forecast
+        ? { paragraphs: forecast.split('\n\n'), removed: [] }
+        : ruleClean(source, { isInterview: !!episode.is_interview }),
     );
 
     const apiKey = await step.run('fetch-judge-key', async () => {
+      if (forecast) return null;
       const { data } = await supabase
         .from('settings')
         .select('openai_api_key')
@@ -146,7 +154,8 @@ export const extractEpisode = inngest.createFunction(
 
     const { characterCount, needsReview } = await step.run('finalize-transcript', async () => {
       const prepared = finalizeTranscript({
-        originalLength: textLength(source),
+        // The header and footer we cut from a forecast aren't a warning sign.
+        originalLength: textLength(forecast ?? source),
         paragraphs: ruled.paragraphs,
         ruleRemoved: ruled.removed,
         judged,

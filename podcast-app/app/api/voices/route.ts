@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { fetchVoices } from '@/lib/elevenlabs';
+import { requireAllowedUser } from '@/lib/auth';
 
 export async function GET() {
+  const denied = await requireAllowedUser();
+  if (denied) return denied;
+
   const supabase = createServerSupabase();
   const { data: settings } = await supabase
     .from('settings')

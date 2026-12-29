@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useCanEdit } from '@/lib/use-can-edit';
 import { Link2, FileText, Loader2, Mic2 } from 'lucide-react';
 
 type Mode = 'url' | 'text';
 
 export default function AddEpisode() {
   const router = useRouter();
+  const canEdit = useCanEdit();
   const [mode, setMode] = useState<Mode>('url');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -52,6 +55,15 @@ export default function AddEpisode() {
       setSubmitting(false);
     }
   };
+
+  if (canEdit === false) {
+    return (
+      <p className="text-sm text-center mt-10" style={{ color: '#94a3b8' }}>
+        <Link href="/login" className="underline" style={{ color: '#a78bfa' }}>Sign in</Link>{' '}
+        with an allowed Google account to add articles.
+      </p>
+    );
+  }
 
   return (
     <div className="max-w-lg mx-auto">

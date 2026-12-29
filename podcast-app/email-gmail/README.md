@@ -88,7 +88,16 @@ If the app is down, the message stays unread and is retried every 5 minutes
 for an hour before being marked failed.
 
 **Gmail auto-forwarding filters:** a filter that forwards a newsletter keeps
-the newsletter's own `From`, so add that sending address to Access Control too.
+the newsletter's own `From`, so add that sending address to Access Control too
+(for the Tahoe forecast list, `tahoe-weather-alerts@snowschoolers.com`). Gmail
+first emails a confirmation code to the `+cast` address; the script labels it
+`ArticleCast/Ignored`, so look for it there.
+
+OpenSnow Daily Snow emails are trimmed to the forecast and converted without
+the transcript review hold.
+
+**Updating:** merging a change here does not update your Apps Script project.
+Paste the new `Code.gs` over the old one and save.
 
 To stop: script editor → **Triggers** (clock icon) → delete the
 `processInbox` trigger.

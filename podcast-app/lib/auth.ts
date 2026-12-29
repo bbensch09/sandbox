@@ -32,3 +32,8 @@ export async function requireAllowedUser(): Promise<NextResponse | null> {
   }
   return null;
 }
+
+/** For public reads that show more to the owner than to someone with the link. */
+export async function isAllowedUser(): Promise<boolean> {
+  return (await requireAllowedUser()) === null;
+}
